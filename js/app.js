@@ -1,5 +1,5 @@
 import {S, load, save, onChange, storageProblem, weekOf} from "./store.js"; import {h, icon, $, trimSheets, sheetsOpen, toast, refreshSheets} from "./ui.js"; import {loadAll, ready, failed, syncMine} from "./cookbook.js";
-import {todayView} from "./v-today.js"; import {pantryView} from "./v-pantry.js"; import {recipesView, recipeView, cookView, importText} from "./v-recipes.js"; import {planView} from "./v-plan.js"; import {shopView, toBuy} from "./v-shop.js"; import {moreView, setInstaller, theme} from "./v-more.js"; import {openScanner, resolvePending} from "./scan.js"; import {draw as drawTimers} from "./timers.js"; import {warm} from "./photos.js";
+import {todayView} from "./v-today.js"; import {pantryView} from "./v-pantry.js"; import {recipesView, recipeView, cookView, importText} from "./v-recipes.js"; import {planView} from "./v-plan.js"; import {shopView, toBuy} from "./v-shop.js"; import {moreView, setInstaller, theme} from "./v-more.js"; import {openScanner, resolvePending} from "./scan.js"; import {draw as drawTimers} from "./timers.js"; import {warm} from "./photos.js"; import {startSync, onStatus} from "./sync.js";
 const TABS = [["today", "Today", todayView], ["pantry", "Pantry", pantryView], ["recipes", "Recipes", recipesView], ["plan", "Plan", planView], ["shop", "Shop", shopView]], pos = new Map(); let shown = "";
 const route = () => { const [p, qs] = (location.hash.slice(1) || "today").split("?"), [name, ...rest] = p.split("/"); return {name, arg: decodeURIComponent(rest.join("/")), q: Object.fromEntries(new URLSearchParams(qs || "")), key: p}; };
 /** go to a screen; any open sheet closes and its history entry becomes the new screen */
@@ -16,13 +16,17 @@ export function render(nav){
 }
 go.render = () => render();
 function onNav(){ const want = history.state && history.state.sheet || 0; if (sheetsOpen() > want) trimSheets(want); if (route().key !== shown.split("?")[0]) render(true); }
-async function boot(){ await Promise.all([loadAll(), warm()]); syncMine(); render(true); resolvePending(); }
+async function boot(){ await Promise.all([loadAll(), warm()]); syncMine(); render(true); resolvePending(); startSync(); }
 load(); theme();
 { const p = new URLSearchParams(location.search); if (p.has("share")) history.replaceState(null, "", location.pathname + "#import?" + new URLSearchParams({text: [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n")})); }
 document.body.append(h("main", {id: "app"}), h("button", {id: "fab", "aria-label": "Scan a barcode", onclick: () => openScanner(route().name === "shop" ? "shop" : "add")}, icon("scan")),
   h("nav", {id: "nav", "aria-label": "Main"}, h("div", TABS.map(([k, t]) => h("a", {href: "#" + k}, icon(k), t, k === "shop" && h("span.n", {id: "nb"}))))), h("div", {id: "timers"}), h("div", {id: "toast"}));
 render(); drawTimers(); boot();
-addEventListener("popstate", onNav); onChange(() => { if (route().name !== "cook") render(); if (storageProblem === "full") toast("Storage is full, so that change wasn't saved. Open Tools and save a backup."); });
+addEventListener("popstate", onNav); // a change from the other phone waits until you finish typing, so it can't wipe what's half written
+let waiting = false; const typing = () => { const a = document.activeElement; return !!a && $("#app").contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.id && (a.id === "q" || !a.value)); };
+addEventListener("focusout", () => setTimeout(() => { if (waiting && !typing()){ waiting = false; if (route().name !== "cook") render(); } }, 60));
+onStatus(() => { if (["more", "today"].includes(route().name) && ready){ if (typing()) waiting = true; else render(); } });
+onChange((remote) => { if (remote && typing()) waiting = true; else if (route().name !== "cook") render(); if (storageProblem === "full") toast("Storage is full, so that change wasn't saved. Open Tools and save a backup."); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme); addEventListener("online", resolvePending);
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); setInstaller(e); if (route().name === "more") render(); });
 let dayNow = new Date().getDate(); document.addEventListener("visibilitychange", () => { if (!document.hidden){ drawTimers(); if (new Date().getDate() !== dayNow){ dayNow = new Date().getDate(); render(); } } });

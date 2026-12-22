@@ -2,7 +2,7 @@ import {S, change, suggestions, addShop, lastQty, addEntries, DAY, daysOf, ymd} 
 import {h, icon, toast, empty, plural, buzz, sheet, seg, field, list, awake} from "./ui.js"; import {parseEntry, fmtQty, itemAisle, UNIT_LIST, round2} from "./names.js"; import {AISLES} from "./foods.js"; import {askQty} from "./v-pantry.js"; import {openScanner} from "./scan.js"; import {go} from "./app.js"; import {micButton} from "./voice.js";
 let open = false;
 export const toBuy = () => Object.values(S.shop).filter(i => !i.done).length;
-export function setDone(key, on){ const u = change(["shop"], () => { if (on) S.shop[key].done = Date.now(); else delete S.shop[key].done; }); buzz(); return u; }
+export function setDone(key, on){ const u = change(["shop"], () => { if (on) S.shop[key] && (S.shop[key].done = Date.now()); else if (S.shop[key]) delete S.shop[key].done; }); buzz(); return u; }
 function putAway(){ const done = Object.entries(S.shop).filter(([, i]) => i.done).map(([key, i]) => ({key, name: i.name, qty: i.qty || null, code: i.code, fd: i.fd})); const home = done.filter(e => itemAisle(e) === "home"), eat = done.filter(e => itemAisle(e) !== "home");
   if (home.length) addEntries(home); if (eat.length) askQty(eat); else toast(`${plural(home.length, "item")} put away`); }
 function lineSheet(key){ const it = S.shop[key], d = {n: it.qty ? it.qty.n : "", unit: it.qty ? it.qty.unit : "", name: it.name, price: S.prices[key] ?? ""};
