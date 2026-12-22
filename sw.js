@@ -1,47 +1,18 @@
-// Pantry Cook offline worker: keeps the app and its recipe collection on the phone.
-const VERSION = "20261203223748";
-const CACHE = "pantry-cook-" + VERSION;
-const SHELL = ["./", "index.html", "recipes.json", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
-
-self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
-});
-
-self.addEventListener("activate", (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("pantry-cook-") && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
-
+// Pantry Cook offline worker. The build fills in the version and the list of files to keep on the phone.
+const VERSION = "20261222144615", FILES = ["css/app.css", "css/speckle.webp", "data/foods.json", "data/recipes.json", "fonts/barlow-condensed-latin-700-normal.woff2", "fonts/figtree-latin-wght-normal.woff2", "fonts/sansita-latin-700-normal.woff2", "fonts/sansita-latin-800-normal.woff2", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "index.html", "js/app.js", "js/cookbook.js", "js/foods.js", "js/names.js", "js/photos.js", "js/scan.js", "js/store.js", "js/timers.js", "js/ui.js", "js/units.js", "js/v-insights.js", "js/v-more.js", "js/v-pantry.js", "js/v-plan.js", "js/v-recipes.js", "js/v-shop.js", "js/v-today.js", "js/voice.js", "manifest.webmanifest", "vendor/zxing-LICENSE.txt", "vendor/zxing-reader.js", "vendor/zxing_reader.wasm"], CACHE = "pantry-cook-" + VERSION, PICS = "pantry-cook-pictures", MAX_PICS = 1200;
+self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: "reload"})))).then(() => self.skipWaiting())));
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("pantry-cook-") && k !== CACHE && k !== PICS).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+const picture = (u) => (u.hostname.endsWith("themealdb.com") && u.pathname.startsWith("/images/")) || u.hostname === "images.openfoodfacts.org" || (u.origin === location.origin && u.pathname.includes("/photos/"));
+async function pic(req){
+  const c = await caches.open(PICS), hit = await c.match(req); if (hit) return hit;
+  // asked for openly, because pictures saved the other way count as several MB each against the phone's storage
+  const res = await fetch(req.url, {mode: "cors", credentials: "omit"}).catch(() => fetch(req)); if (res.ok || res.type === "opaque"){ await c.put(req, res.clone()); const ks = await c.keys(); if (ks.length > MAX_PICS) await Promise.all(ks.slice(0, ks.length - MAX_PICS).map(k => c.delete(k))); } return res;
+}
 self.addEventListener("fetch", (e) => {
-  const req = e.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-
-  // Google Fonts: use the saved copy, refresh it in the background
-  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
-    e.respondWith(caches.open(CACHE).then(async (c) => {
-      const hit = await c.match(req);
-      const fresh = fetch(req).then((res) => { if (res.ok || res.type === "opaque") c.put(req, res.clone()); return res; }).catch(() => hit);
-      return hit || fresh;
-    }));
-    return;
-  }
-  if (url.origin !== self.location.origin) return;
-
-  // The page itself: try the network first so updates arrive, fall back to the saved copy offline
-  if (req.mode === "navigate") {
-    e.respondWith(fetch(req).then((res) => {
-      const copy = res.clone(); caches.open(CACHE).then((c) => c.put("index.html", copy)); return res;
-    }).catch(() => caches.match("index.html")));
-    return;
-  }
-  // Everything else (recipes, icons): saved copy first
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-    return res;
-  })));
+  const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url);
+  if (picture(u)){ e.respondWith(pic(req)); return; }
+  if (u.origin !== location.origin) return;
+  // the page and its files always come from the same saved version, so an update can't leave them mismatched
+  e.respondWith(caches.open(CACHE).then(async c => (await c.match(req.mode === "navigate" ? "index.html" : req, {ignoreSearch: true})) || fetch(req)));
 });
+self.addEventListener("notificationclick", (e) => { e.notification.close(); e.waitUntil(clients.matchAll({type: "window"}).then(ws => ws.length ? ws[0].focus() : clients.openWindow("./"))); });
