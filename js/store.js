@@ -2,9 +2,10 @@
 // are the ones the first version of Pantry Cook used, so older pantries and backups open unchanged.
 import {keyOf, foodOf, parseForm, round2} from "./names.js";
 import {food} from "./foods.js";
+import {SHARED, flatten, apply, same} from "./sync-core.js";
 export const DAY = 864e5, LS = "pantry-cook-v1", SAFETY = "pantry-cook-before-v2";
 const blank = () => ({v: 2, items: {}, log: {}, shop: {}, snooze: {}, sample: false, updated: 0,
-  plan: {}, diary: {}, water: {}, goals: null, weight: {}, favs: {}, ratings: {}, notes: {}, mine: {}, codes: {}, pend: [], cooked: [], waste: [], prices: {}, servings: {}, recent: [], timers: [],
+  plan: {}, diary: {}, water: {}, goals: null, weight: {}, favs: {}, ratings: {}, notes: {}, mine: {}, codes: {}, pend: [], cooked: [], waste: [], prices: {}, servings: {}, recent: [], timers: [], pics: {}, house: null,
   set: {units: "us", assume: true, serves: 2, theme: "auto", track: true, slots: ["Breakfast", "Lunch", "Dinner", "Snack"]}});
 export let S = blank();
 const subs = new Set();
@@ -29,20 +30,26 @@ export function load(){
     if (p && p.v !== 2) try { const a = localStorage.getItem("pantry-cook-assume"); if (a != null) S.set.assume = a === "1"; } catch {}
   }
 }
-let queued = false;
-export function save(){
-  S.updated = Date.now();
+let queued = false, onlyRemote = true;
+/** remote is true when the change came from someone else in the household */
+export function save(remote){
+  S.updated = Math.max(Date.now(), S.updated + 1); if (!remote) onlyRemote = false;
   try { localStorage.setItem(LS, JSON.stringify(S)); storageProblem = ""; }
   catch { storageProblem = "full"; }
-  if (!queued){ queued = true; queueMicrotask(() => { queued = false; for (const f of subs) f(); }); }
+  if (!queued){ queued = true; queueMicrotask(() => { queued = false; const r = onlyRemote; onlyRemote = true; for (const f of subs) f(r); }); }
   return !storageProblem;
 }
-export function replaceAll(raw){ S = fix(raw); save(); }
-/** Run a change and hand back a function that undoes just the parts it touched. */
+/** a backup or sample never brings its own household link; this phone stays linked as it is */
+export function replaceAll(raw){ const house = S.house; S = fix(raw); S.house = house; save(); }
+/** Run a change and hand back a function that undoes just the parts it touched.
+    Shared things go back one by one, so an undo never takes away what someone else added meanwhile. */
 export function change(keys, fn){
-  const before = {}; for (const k of keys) before[k] = structuredClone(S[k]);
-  const r = fn(S); save();
-  return Object.assign(() => { for (const k of keys) S[k] = before[k]; save(); }, {result: r});
+  const own = keys.filter(k => !SHARED.includes(k)), shared = keys.filter(k => SHARED.includes(k)), before = {};
+  for (const k of own) before[k] = structuredClone(S[k]);
+  const was = structuredClone(flatten(S, shared));
+  const r = fn(S), now = flatten(S, shared), touched = [...new Set([...was.keys(), ...now.keys()])].filter(id => !same(was.get(id), now.get(id)));
+  save();
+  return Object.assign(() => { for (const k of own) S[k] = before[k]; for (const id of touched) apply(S, id, was.get(id)); save(); }, {result: r});
 }
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 

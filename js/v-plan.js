@@ -28,13 +28,18 @@ function mealSheet(d, e){
     return [r && h("div.bar2", h("b", "Servings"), stepper(n, {label: "servings", on: (v) => { n = v; upd(x => { x.n = v; }); }})),
       h("div.panel.rows", r && h("button.row", {onclick: () => go("#r/" + r.i)}, icon("recipes"), h("span.row-t", h("b", "Open recipe"))),
         h("button.row", {onclick: () => { s.close(); toggleDone(d, e); }}, icon("check"), h("span.row-t", h("b", e.done ? "Mark as not eaten" : "Mark as eaten"), r && per(r) && !e.done && h("small", "Adds a serving to that day's calories"))),
+        canLogMine(d, e) && h("button.row", {onclick: () => { s.close(); logMine(d, e); }}, icon("plus"), h("span.row-t", h("b", "Add my serving"), h("small", "Counts it in your own calories"))),
         r && h("button.row", {onclick: () => { s.close(); const alt = suggest({kind: r.k, n: 1, avoid: new Set(Object.values(S.plan).flat().map(x => x.r))})[0]; if (alt){ const u = upd(x => { x.r = alt.i; x.done = false; }); toast(`Swapped for ${alt.n}`, "Undo", u); } }}, icon("swap"), h("span.row-t", h("b", "Swap for something else"))),
         h("button.row", {onclick: () => { s.close(); toast("Taken off the plan", "Undo", dropPlan(d, e.id)); }}, icon("trash"), h("span.row-t", h("b", "Take off the plan")))),
-      h("div", h("h3", {style: "margin-bottom:.5rem"}, "Move to"), h("div.chips.wrap", Array.from({length: 8}, (_, i) => addDays(ymd(), i)).filter(x => x !== d).map(x => h("button.chip", {onclick: () => { s.close(); const u = change(["plan"], () => { const it = planOf(d).find(y => y.id === e.id); S.plan[d] = planOf(d).filter(y => y.id !== e.id); (S.plan[x] ||= []).push(it); }); toast(`Moved to ${dayName(x)}`, "Undo", u); }}, dayName(x)))))]; });
+      h("div", h("h3", {style: "margin-bottom:.5rem"}, "Move to"), h("div.chips.wrap", Array.from({length: 8}, (_, i) => addDays(ymd(), i)).filter(x => x !== d).map(x => h("button.chip", {onclick: () => { s.close(); const u = change(["plan"], () => { const it = planOf(d).find(y => y.id === e.id); if (!it) return; S.plan[d] = planOf(d).filter(y => y.id !== e.id); (S.plan[x] ||= []).push(it); }); toast(`Moved to ${dayName(x)}`, "Undo", u); }}, dayName(x)))))]; });
 }
+/** someone else in the household marked it eaten, and your own serving isn't in your calories yet */
+export const canLogMine = (d, e) => { const r = e.r && get(e.r); return !!(S.house && e.done && e.by && e.by !== S.house.uid && S.set.track && r && per(r) && !(S.diary[d] || []).some(y => y.pl === e.id)); };
+export function logMine(d, e){ const r = get(e.r), p = per(r); buzz();
+  toast(`Logged ${Math.round(p[0])} kcal`, "Undo", logFood(d, {slot: e.slot, name: r.n, r: r.i, a: "1 serving", n: p.map(v => Math.round(v * 10) / 10), pl: e.id})); }
 export function toggleDone(d, e){
   const r = e.r && get(e.r), p = r && per(r), on = !e.done;
-  const u = change(["plan", "diary"], () => { const x = planOf(d).find(y => y.id === e.id); if (!x) return; x.done = on; if (p && S.set.track){ if (on) (S.diary[d] ||= []).push({id: uid(), t: Date.now(), slot: e.slot, name: r.n, r: r.i, a: "1 serving", n: p.map(v => Math.round(v * 10) / 10), pl: e.id}); else S.diary[d] = (S.diary[d] || []).filter(y => y.pl !== e.id); } });
+  const u = change(["plan", "diary"], () => { const x = planOf(d).find(y => y.id === e.id); if (!x) return; x.done = on; if (on && S.house) x.by = S.house.uid; else delete x.by; if (p && S.set.track){ if (on) (S.diary[d] ||= []).push({id: uid(), t: Date.now(), slot: e.slot, name: r.n, r: r.i, a: "1 serving", n: p.map(v => Math.round(v * 10) / 10), pl: e.id}); else S.diary[d] = (S.diary[d] || []).filter(y => y.pl !== e.id); } });
   buzz(); if (on) toast(p && S.set.track ? `Logged ${Math.round(p[0])} kcal` : "Marked as eaten", "Undo", u);
 }
 function autoSheet(from){
