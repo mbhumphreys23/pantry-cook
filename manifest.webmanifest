@@ -7,18 +7,18 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#12234f",
+  "background_color": "#ff8a1e",
   "theme_color": "#12234f",
   "categories": ["food", "lifestyle", "productivity"],
   "share_target": { "action": "./?share", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/fridge-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/fridge-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/fridge-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Scan into pantry", "short_name": "Scan", "url": "./#scan/add", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Shopping list", "short_name": "Shop", "url": "./#shop", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "This week's plan", "short_name": "Plan", "url": "./#plan", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Scan into pantry", "short_name": "Scan", "url": "./#scan/add", "icons": [{ "src": "icons/fridge-192.png", "sizes": "192x192" }] },
+    { "name": "Shopping list", "short_name": "Shop", "url": "./#shop", "icons": [{ "src": "icons/fridge-192.png", "sizes": "192x192" }] },
+    { "name": "This week's plan", "short_name": "Plan", "url": "./#plan", "icons": [{ "src": "icons/fridge-192.png", "sizes": "192x192" }] }
   ]
 }

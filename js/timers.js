@@ -11,7 +11,7 @@ export function startTimer(sec, label){
 export function draw(){
   const box = $("#timers"); if (!box) return;
   box.replaceChildren(...S.timers.map(t => { const left = (t.end - Date.now()) / 1000, done = left <= 0;
-    if (done && !rung.has(t.id)){ rung.add(t.id); if (left > -3600){ beep(); try { navigator.vibrate([300, 150, 300, 150, 300]); } catch {} if (document.hidden && "Notification" in window && Notification.permission === "granted") navigator.serviceWorker?.ready.then(r => r.showNotification("Timer finished", {body: t.label || "Pantry Cook", icon: "icons/icon-192.png", tag: t.id, vibrate: [300, 150, 300]})).catch(() => {}); } }
+    if (done && !rung.has(t.id)){ rung.add(t.id); if (left > -3600){ beep(); try { navigator.vibrate([300, 150, 300, 150, 300]); } catch {} if (document.hidden && "Notification" in window && Notification.permission === "granted") navigator.serviceWorker?.ready.then(r => r.showNotification("Timer finished", {body: t.label || "Pantry Cook", icon: "icons/fridge-192.png", tag: t.id, vibrate: [300, 150, 300]})).catch(() => {}); } }
     return h("div.tmr", {class: done ? "done" : "", role: "timer"}, done ? "Done" : clock(left), h("span", t.label), h("button", {"aria-label": done ? "Dismiss timer" : "Cancel timer", onclick: () => { change(["timers"], () => { S.timers = S.timers.filter(x => x.id !== t.id); }); draw(); }}, icon("x", "sm"))); }));
   clearInterval(iv); if (S.timers.length) iv = setInterval(draw, 1000);
 }
